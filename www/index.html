@@ -108,7 +108,7 @@ button{cursor:pointer;border:none;background:none}
 .tool-btn{width:36px;height:36px;border-radius:10px;background:var(--panel);border:1px solid var(--border);color:var(--text);display:flex;align-items:center;justify-content:center;font-size:15px}
 .tool-btn:hover{background:var(--panel2)}
 
-#toasts{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#toasts{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:220;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 .toast{padding:10px 18px;border-radius:12px;background:var(--panel);border:1px solid var(--border);color:var(--text);font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.3);animation:toastIn .2s;pointer-events:auto;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toast.ok{border-color:var(--green);color:var(--green)}
 .toast.err{border-color:var(--red);color:var(--red)}
@@ -118,11 +118,11 @@ button{cursor:pointer;border:none;background:none}
 .modal{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px)}
 .modal.show{display:flex}
 .modal-box{background:var(--panel);border:1px solid var(--border);border-radius:18px;max-width:500px;width:100%;max-height:88dvh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
-.modal-head{padding:18px 22px;border-bottom:1px solid var(--border);font-weight:700;font-size:17px;color:var(--text)}
-.modal-body{padding:18px 22px;overflow-y:auto;font-size:14px;line-height:1.6;color:var(--text)}
+.modal-head{padding:16px 20px;border-bottom:1px solid var(--border);font-weight:700;font-size:16px;color:var(--text)}
+.modal-body{padding:16px 20px;overflow-y:auto;font-size:14px;line-height:1.6;color:var(--text)}
 .modal-body ol{padding-left:20px;display:flex;flex-direction:column;gap:10px}
 .modal-body b{color:var(--accent)}
-.modal-foot{padding:14px 22px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.modal-foot{padding:14px 20px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 .btn{padding:11px 20px;border-radius:10px;font-size:14px;font-weight:600;border:1px solid var(--border);background:var(--panel2);color:var(--text)}
 .btn:hover{background:var(--border)}
 .btn.primary{background:var(--accent);border-color:transparent;color:#fff}
@@ -193,6 +193,14 @@ button{cursor:pointer;border:none;background:none}
 .pv-banner{background:var(--panel);border:1px solid var(--accent);border-radius:14px;padding:14px 16px;margin:8px auto 12px;max-width:480px;width:100%;text-align:center}
 .pv-banner p{font-size:13.5px;color:var(--text);margin-bottom:10px;line-height:1.45}
 .pv-banner .pv-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+
+/* Modal de juegos 1v1 */
+#gameModal{z-index:165}
+#gameModal .modal-box{max-width:440px}
+.game-status-bar{font-size:13px;color:var(--accent);font-weight:600;background:var(--panel2);padding:8px 12px;border-radius:10px;margin-bottom:12px;text-align:center}
+.game-kbd-row{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:10px}
+.game-kbd-inp{padding:10px 12px;border-radius:10px;background:var(--input-bg);border:1px solid var(--accent);color:var(--input-text);font-size:16px;outline:none;text-align:center}
+.game-kbd-inp:focus{box-shadow:0 0 0 2px rgba(124,92,255,.3)}
 </style>
 </head>
 <body>
@@ -308,6 +316,20 @@ button{cursor:pointer;border:none;background:none}
       </div>
     </div>
   </main>
+</div>
+
+<!-- Ventana emergente para juegos 1v1 -->
+<div class="modal" id="gameModal">
+  <div class="modal-box">
+    <div class="modal-head" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <span id="gameModalTitle">🎮 Juego 1v1</span>
+      <div style="display:flex;gap:6px">
+        <button class="icon-btn" id="gameMinBtn" title="Minimizar ventana de juego">—</button>
+        <button class="icon-btn" id="gameCloseBtn" title="Terminar juego" style="color:var(--red)">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" id="gameModalBody"></div>
+  </div>
 </div>
 
 <div class="modal" id="rules">
@@ -482,13 +504,14 @@ const subscribed = new Set();
 const typingTimers = new Map();
 const $ = id => document.getElementById(id);
 
+const sameUser = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const initials = n => n.trim().split(/\s+/).map(w=>w[0]).join("").slice(0,2).toUpperCase();
 const hcolor = n => { let h=0; for (const c of n) h=(h*31+c.charCodeAt(0))%360; return `hsl(${h},55%,55%)`; };
 const now = () => { const d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
 const isDM = id => id.startsWith("dm:");
-const dmId = o => "dm:" + [user, o].map(s=>s.toLowerCase()).sort().join("|");
-const dmOther = id => id.slice(3).split("|").find(n => n !== user.toLowerCase()) || "?";
+const dmId = o => "dm:" + [user, o].map(s=>s.trim().toLowerCase()).sort().join("|");
+const dmOther = id => id.slice(3).split("|").find(n => n !== user.trim().toLowerCase()) || "?";
 const roomInfo = id => ROOMS.find(r=>r.id===id);
 const roomLabel = id => isDM(id) ? "🔒 " + dmOther(id) : (roomInfo(id)?.name || id);
 const isMod = () => isAdmin || isOp;
@@ -964,7 +987,7 @@ function renderRooms(){
     updateHeader(); renderRooms(); closeSidebar();
     ensureChannel(active);
     renderPvBanner();
-    renderGame();
+    renderGame(false);
   });
 }
 
@@ -1168,7 +1191,7 @@ function renderPvBanner(){
 
 function initiatePVRequest(other){
   const target = String(other || "").trim().slice(0,20);
-  if (!target || target.toLowerCase() === user.toLowerCase()) return;
+  if (!target || sameUser(target, user)) return;
   if (blockedUsers.has(target.toLowerCase())) {
     toast(`Tenés bloqueado a ${target}. Desbloquealo primero.`, "err");
     return;
@@ -1220,7 +1243,7 @@ function connectInbox(){
   inboxCh = sb.channel("inbox-" + user.toLowerCase());
   inboxCh.on("broadcast", {event:"dm"}, ({payload}) => {
     if (!payload || !isDM(payload.room) || !isMyDM(payload.room)) return;
-    if (payload.username && payload.username.toLowerCase() !== user.toLowerCase()) {
+    if (payload.username && !sameUser(payload.username, user)) {
       if (blockedUsers.has(payload.username.toLowerCase())) return;
       if (getDmState(payload.username) !== "accepted") return;
       registerIncomingDM(payload.username);
@@ -1232,7 +1255,7 @@ function connectInbox(){
     addMsg(payload);
   });
   inboxCh.on("broadcast", {event:"pv_req"}, ({payload}) => {
-    if (!payload?.from || payload.from.toLowerCase() === user.toLowerCase()) return;
+    if (!payload?.from || sameUser(payload.from, user)) return;
     const senderLower = payload.from.toLowerCase();
     if (noReceivePV || blockedUsers.has(senderLower) || pvBlockedUsers.has(senderLower)) {
       sendToUserInbox(payload.from, { type:"pv_reject", from: user, room: dmId(payload.from), ts: Date.now() }, "pv_reject");
@@ -1286,6 +1309,9 @@ function connectInbox(){
       updateHeader();
     }
   });
+  inboxCh.on("broadcast", {event:"game"}, ({payload}) => {
+    handleIncomingGameEvent(payload);
+  });
   inboxCh.subscribe();
 }
 
@@ -1303,13 +1329,17 @@ function sendToUserInbox(targetUser, payload, eventName="dm"){
 
 function connectMain(){
   connectInbox();
+  if (chatCh) {
+    try { sb.removeChannel(chatCh); } catch(e){}
+    chatCh = null;
+  }
   chatCh = sb.channel("chat-rooms", {config:{presence:{key: user}}});
   chatCh.on("broadcast", {event:"msg"}, ({payload}) => {
     if (payload && isDM(payload.room)) return;
     addMsg(payload);
   });
   chatCh.on("broadcast", {event:"kick"}, ({payload}) => {
-    if (payload?.target && payload.target.toLowerCase() === user.toLowerCase()) {
+    if (payload?.target && sameUser(payload.target, user)) {
       triggerKick(payload.reason);
     }
   });
@@ -1326,13 +1356,41 @@ function connectMain(){
     } else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT" || s === "CLOSED"){
       $("connStatus").textContent = "Reconectando…";
       $("connStatus").style.color = "var(--yellow)";
-      setTimeout(connectMain, 3000);
+      setTimeout(() => { if (user) connectMain(); }, 3000);
     } else {
       $("connStatus").textContent = "Conectando…";
       $("connStatus").style.color = "var(--muted)";
     }
   });
 }
+
+// Mantener conexión viva al volver de minimizar o cambiar de app
+function resumeConnectionsOnReturn(){
+  if (!user || !chatStarted) return;
+  if (!chatCh || chatCh.state !== "joined") {
+    connectMain();
+  } else {
+    chatCh.track({user, online_at: new Date().toISOString()}).catch(() => {});
+  }
+  if (!inboxCh || inboxCh.state !== "joined") {
+    try { if (inboxCh) sb.removeChannel(inboxCh); } catch(e){}
+    inboxCh = null;
+    connectInbox();
+  }
+  if (active) {
+    const ch = channels.get(active);
+    if (!ch || ch.state !== "joined") {
+      try { if (ch) sb.removeChannel(ch); } catch(e){}
+      channels.delete(active);
+      subscribed.delete(active);
+      ensureChannel(active);
+    }
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") resumeConnectionsOnReturn();
+});
+window.addEventListener("focus", resumeConnectionsOnReturn);
 
 function triggerKick(reason){
   if (reason) $("kickp").textContent = reason;
@@ -1354,7 +1412,7 @@ function renderOnlineModal(){
   const list = getOnlineUsersList();
   $("onlineModalCount").textContent = list.length;
   $("onlineListBody").innerHTML = list.map(u => {
-    const isMe = u.toLowerCase() === user.toLowerCase();
+    const isMe = sameUser(u, user);
     const isFav = favorites.has(u.toLowerCase());
     const isBlk = blockedUsers.has(u.toLowerCase());
     const tag = isMe ? "Vos" : (isBlk ? "🚫 Bloqueado" : (isFav ? "⭐ Favorito" : "Tocar para opciones"));
@@ -1368,7 +1426,7 @@ function renderOnlineModal(){
   $("onlineListBody").querySelectorAll(".online-user-row").forEach(row => {
     row.onclick = ev => {
       const targetUser = row.dataset.u;
-      if (targetUser.toLowerCase() === user.toLowerCase()) {
+      if (sameUser(targetUser, user)) {
         toast("Ese sos vos (" + user + ")", "info");
         return;
       }
@@ -1390,6 +1448,30 @@ function refreshOnline(){
   }
 }
 
+function handleIncomingGameEvent(payload){
+  if (!payload || !payload.room) return;
+  if (payload.end) {
+    if (G && G.room === payload.room) {
+      G = null;
+      $("gameModal").classList.remove("show");
+      toast("El juego 1v1 terminó.", "info");
+    }
+    return;
+  }
+  const st = payload.g;
+  if (!st) return;
+  const gKey = st._g || payload.game;
+  G = { game: gKey, room: payload.room, st };
+  if (isDM(payload.room) && !sameUser(dmOther(payload.room), user)) {
+    registerIncomingDM(dmOther(payload.room));
+  }
+  if (payload.room === active) {
+    renderGame(true);
+  } else {
+    toast(`🎮 ${st.players?.[0] || "Tu contacto"} inició ${GAMES[gKey]?.name || "un juego"} en privado`, "info");
+  }
+}
+
 function ensureChannel(id){
   if (subscribed.has(id)) return;
   subscribed.add(id);
@@ -1399,16 +1481,13 @@ function ensureChannel(id){
     if (payload?.id) $("msgs").querySelector(`[data-msgid="${CSS.escape(String(payload.id))}"]`)?.remove();
   });
   ch.on("broadcast", {event:"typing"}, ({payload}) => {
-    if (payload.room !== active || payload.user === user) return;
+    if (payload.room !== active || sameUser(payload.user, user)) return;
     $("typing").textContent = payload.user + " está escribiendo…";
     clearTimeout(typingTimers.get("t"));
     typingTimers.set("t", setTimeout(() => { $("typing").textContent = ""; }, 2500));
   });
   ch.on("broadcast", {event:"game"}, ({payload}) => {
-    if (payload.room !== active) return;
-    if (payload.end) { G = null; renderGame(); return; }
-    G = {game: payload.g._g, room: payload.room, st: payload.g};
-    renderGame();
+    handleIncomingGameEvent(payload);
   });
   ch.subscribe();
   channels.set(id, ch);
@@ -1425,11 +1504,11 @@ function mentionsCurrentUser(text){
 
 function renderMsg(m){
   if (m.ts && m.ts < sessionStart) return;
-  if (m.username && m.username !== user && blockedUsers.has(m.username.toLowerCase())) return;
+  if (m.username && !sameUser(m.username, user) && blockedUsers.has(m.username.toLowerCase())) return;
   const key = m.id ? String(m.id) : (m.room + "_" + m.ts + "_" + m.username);
   if (seen.has(key)) return; seen.add(key);
 
-  const mine = m.username === user;
+  const mine = sameUser(m.username, user);
   if (!mine && m.username && m.username.toLowerCase() !== BOT_NAME.toLowerCase() && mentionsCurrentUser(m.text || "")) {
     toast(`🏷️ ${m.username} te etiquetó en ${roomLabel(m.room)}`, "info");
     notifySystem(`🏷️ ${m.username} te etiquetó`, m.text || "");
@@ -1498,11 +1577,11 @@ function renderMsg(m){
 function isMyDM(roomId){
   if (!isDM(roomId) || !user) return false;
   const parts = roomId.slice(3).split("|");
-  return parts.includes(user.toLowerCase());
+  return parts.includes(user.trim().toLowerCase());
 }
 
 function registerIncomingDM(senderName){
-  if (!senderName || senderName.toLowerCase() === user.toLowerCase()) return;
+  if (!senderName || sameUser(senderName, user)) return;
   const list = JSON.parse(sessionStorage.getItem("chat_dms") || "[]");
   if (!list.some(x => x.toLowerCase() === senderName.toLowerCase())) {
     list.push(senderName);
@@ -1515,7 +1594,7 @@ function addMsg(m){
   if (!m || !m.room) return;
   if (isDM(m.room)) {
     if (!isMyDM(m.room)) return;
-    if (m.username && m.username.toLowerCase() !== user.toLowerCase()) {
+    if (m.username && !sameUser(m.username, user)) {
       registerIncomingDM(m.username);
       if (m.room !== active) {
         const preview = m.img ? "📷 te envió una foto" : (m.text || "te escribió un PV");
@@ -1687,7 +1766,7 @@ function closeUserMenu(){
 
 function openUserMenu(targetUser, x=window.innerWidth/2, y=window.innerHeight/2){
   closeUserMenu();
-  if (!targetUser || targetUser.toLowerCase() === user.toLowerCase()) return;
+  if (!targetUser || sameUser(targetUser, user)) return;
   const lowerTarget = targetUser.toLowerCase();
   const isFav = favorites.has(lowerTarget);
   const isPvBlk = pvBlockedUsers.has(lowerTarget);
@@ -2079,7 +2158,10 @@ function closeActivePV(){
   sessionStorage.setItem("chat_dms", JSON.stringify(updated));
   dmStatus.delete(other.toLowerCase());
   saveDmStatus();
-  if (G && G.room === closingRoom) { G = null; $("gamebox")?.remove(); }
+  if (G && G.room === closingRoom) {
+    G = null;
+    $("gameModal").classList.remove("show");
+  }
   active = "general";
   replyTo = null;
   seen.clear();
@@ -2094,70 +2176,116 @@ $("closeDmBtn").onclick = closeActivePV;
 
 $("dmBtn").onclick = () => {
   const other = prompt("¿Con quién querés chatear en privado?")?.trim().slice(0,20);
-  if (!other || other.toLowerCase() === user.toLowerCase()) return;
+  if (!other || sameUser(other, user)) return;
   initiatePVRequest(other);
 };
 
-const GAMES = { ahorcado:{name:"Ahorcado"}, chinchon:{name:"Chinchón"}, escoba:{name:"Escoba del 15"}, tateti:{name:"Tatetí"}, piedra:{name:"Piedra papel o tijera"} };
+// ═══ JUEGOS 1v1 EN VENTANA EMERGENTE ═══
+const GAMES = {
+  ahorcado: { name: "Ahorcado" },
+  chinchon: { name: "Chinchón" },
+  escoba: { name: "Escoba del 15" },
+  tateti: { name: "Tatetí" },
+  piedra: { name: "Piedra papel o tijera" }
+};
 
 function freshState(key){
   const other = dmOther(active);
-  if (key === "ahorcado") return {_g:key, players:[user,other], score:[0,0], phase:"set", word:"", guessed:[], lives:6, msg:user+" debe fijar la palabra"};
+  if (key === "ahorcado") return {_g:key, players:[user,other], score:[0,0], phase:"set", word:"", guessed:[], lives:6, msg:user+" debe escribir la palabra secreta"};
   if (key === "chinchon"){ const deck = chShuffle(chDeck()); return {_g:key, players:[user,other], score:[0,0], deck, hands:[deck.splice(0,7),deck.splice(0,7)], discard:[deck.pop()], turn:0, drawn:false, over:false, msg:"Turno de "+user}; }
   if (key === "escoba"){ const deck = esShuffle(esDeck()); return {_g:key, players:[user,other], score:[0,0], deck, table:deck.splice(0,4), hands:[deck.splice(0,3),deck.splice(0,3)], turn:0, captured:[[],[]], escobas:[0,0], last:-1, over:false, msg:"Turno de "+user}; }
   if (key === "tateti") return {_g:key, players:[user,other], score:[0,0], board:Array(9).fill(""), turn:0, over:false, msg:"Turno de "+user};
   if (key === "piedra") return {_g:key, players:[user,other], score:[0,0], picks:[null,null], round:0, over:false, msg:"Elegí tu jugada"};
   return {_g:key};
 }
-function sendState(end){
-  const ch = channels.get(active);
-  if (ch) ch.send({type:"broadcast", event:"game", payload:{room:active, ts:Date.now(), g:end?null:G.st, end:!!end}});
+
+function sendState(end=false){
+  const targetRoom = G?.room || active;
+  const payload = {
+    room: targetRoom,
+    ts: Date.now(),
+    g: end ? null : G.st,
+    end: !!end
+  };
+  const ch = channels.get(targetRoom);
+  if (ch) ch.send({type:"broadcast", event:"game", payload});
+  if (isDM(targetRoom)) {
+    sendToUserInbox(dmOther(targetRoom), payload, "game");
+  }
 }
-function endGameLocal(){ G = null; $("gamebox")?.remove(); }
+
+function endGameLocal(){
+  G = null;
+  $("gameModal").classList.remove("show");
+}
+
+$("gameMinBtn").onclick = () => {
+  $("gameModal").classList.remove("show");
+  toast("Juego minimizado. Tocá 🎮 arriba para volver a abrirlo.", "info");
+};
+
+$("gameCloseBtn").onclick = () => {
+  if (!confirm("¿Cerrar la partida actual?")) return;
+  sendState(true);
+  endGameLocal();
+};
 
 $("gameBtn").onclick = () => {
   if (!rulesAccepted()){ openRules(); return; }
+  // Si ya hay una partida abierta en este privado, reabre la ventana emergente
+  if (G && G.room === active) {
+    renderGame(true);
+    return;
+  }
   const old = $("gamepick"); if (old){ old.remove(); return; }
   const box = document.createElement("div");
   box.id = "gamepick";
-  box.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:70;width:min(340px,92vw);background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:10px;box-shadow:0 8px 30px rgba(0,0,0,.4)";
+  box.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:175;width:min(340px,92vw);background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:10px;box-shadow:0 8px 30px rgba(0,0,0,.4)";
   box.innerHTML = `<div style="display:flex;justify-content:space-between;padding:2px 4px 8px"><b style="font-size:13px">Juegos 1v1</b><button id="gpX" style="font-size:16px;color:var(--muted)">✕</button></div>`
     + Object.entries(GAMES).map(([k,v]) => `<div class="gpick" data-k="${k}" style="padding:10px;border-radius:8px;cursor:pointer;font-size:14px">🎮 ${v.name}</div>`).join("");
   document.body.appendChild(box);
   $("gpX").onclick = () => box.remove();
   box.querySelectorAll(".gpick").forEach(el => el.onclick = () => {
     box.remove();
+    ensureChannel(active);
     G = {game:el.dataset.k, room:active, st:freshState(el.dataset.k)};
-    sendState(); renderGame();
+    sendState(false);
+    renderGame(true);
   });
 };
 
-function renderGame(){
-  let box = $("gamebox");
-  if (!G || G.room !== active){ box?.remove(); return; }
-  if (!box){ box = document.createElement("div"); box.id = "gamebox"; box.style.cssText = "background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px;margin:8px 20px"; $("msgs").prepend(box); }
-  const meIdx = G.st.players[0] === user ? 0 : 1;
+function renderGame(forceOpen=true){
+  if (!G || G.room !== active){
+    $("gameModal").classList.remove("show");
+    return;
+  }
+  const meIdx = sameUser(G.st.players[0], user) ? 0 : 1;
+  $("gameModalTitle").textContent = `🎮 ${GAMES[G.game].name} · ${G.st.score[0]} : ${G.st.score[1]}`;
   let body = "";
-  if (G.game === "ahorcado") body = ahHTML();
+  if (G.game === "ahorcado") body = ahHTML(meIdx);
   if (G.game === "chinchon") body = chHTML(meIdx);
   if (G.game === "escoba") body = esHTML(meIdx);
   if (G.game === "tateti") body = taHTML(meIdx);
   if (G.game === "piedra") body = piHTML(meIdx);
-  box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:13px">🎮 ${GAMES[G.game].name} · ${G.st.score[0]}:${G.st.score[1]}</b><button id="gx" style="color:var(--muted)">✕</button></div><div style="font-size:12px;color:var(--muted);margin-bottom:8px">${esc(G.st.msg||"")}</div>${body}`;
-  $("gx").onclick = () => { endGameLocal(); sendState(true); };
-  if (G.game === "ahorcado") ahBind();
+
+  $("gameModalBody").innerHTML = `<div class="game-status-bar">${esc(G.st.msg || "")}</div>${body}`;
+  if (forceOpen) $("gameModal").classList.add("show");
+
+  if (G.game === "ahorcado") ahBind(meIdx);
   if (G.game === "chinchon") chBind(meIdx);
   if (G.game === "escoba") esBind(meIdx);
   if (G.game === "tateti") taBind(meIdx);
   if (G.game === "piedra") piBind(meIdx);
 }
 
+// --- Tatetí ---
 function taHTML(meIdx){
   const st = G.st;
   const win = taWinner(st.board);
-  return `<div style="display:grid;grid-template-columns:repeat(3,60px);gap:4px;justify-content:center">`
-    + st.board.map((c,i) => `<button class="tac" data-i="${i}" ${c||st.over||st.players[st.turn]!==user?"disabled":""} style="width:60px;height:60px;font-size:28px;font-weight:700;border-radius:10px;background:var(--bg);border:1px solid var(--border);color:var(--text)${win?.includes(i)?";background:var(--active)":""}">${c}</button>`).join("") + `</div>`
-    + (st.over ? `<div style="text-align:center;margin-top:8px"><button id="gagain" class="btn primary">Revancha</button></div>` : "");
+  const myTurn = !st.over && sameUser(st.players[st.turn], user);
+  return `<div style="display:grid;grid-template-columns:repeat(3,68px);gap:6px;justify-content:center">`
+    + st.board.map((c,i) => `<button class="tac" data-i="${i}" ${c||!myTurn?"disabled":""} style="width:68px;height:68px;font-size:30px;font-weight:700;border-radius:12px;background:var(--bg);border:1px solid var(--border);color:var(--text)${win?.includes(i)?";background:var(--active);border-color:var(--accent)":""}">${c}</button>`).join("") + `</div>`
+    + (st.over ? `<div style="text-align:center;margin-top:14px"><button id="gagain" class="btn primary">Revancha</button></div>` : "");
 }
 function taWinner(b){
   const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
@@ -2167,25 +2295,26 @@ function taWinner(b){
 function taBind(meIdx){
   const st = G.st;
   document.querySelectorAll(".tac").forEach(el => el.onclick = () => {
-    if (st.over || st.players[st.turn] !== user) return;
+    if (st.over || !sameUser(st.players[st.turn], user)) return;
     const i = +el.dataset.i; if (st.board[i]) return;
     st.board[i] = meIdx === 0 ? "X" : "O";
     const w = taWinner(st.board);
     if (w){ st.over = true; st.score[meIdx]++; st.msg = "🏆 " + user + " ganó"; }
     else if (st.board.every(c => c)){ st.over = true; st.msg = "Empate"; }
     else { st.turn = 1 - st.turn; st.msg = "Turno de " + st.players[st.turn]; }
-    sendState(); renderGame();
+    sendState(false); renderGame(true);
   });
-  $("gagain")?.addEventListener("click", () => { const pl = G.st.players, sc = G.st.score; G.st = freshState("tateti"); G.st.players = pl; G.st.score = sc; sendState(); renderGame(); });
+  $("gagain")?.addEventListener("click", () => { const pl = G.st.players, sc = G.st.score; G.st = freshState("tateti"); G.st.players = pl; G.st.score = sc; sendState(false); renderGame(true); });
 }
 
+// --- Piedra papel o tijera ---
 function piHTML(meIdx){
   const st = G.st;
   const my = st.picks[meIdx];
   return `<div style="text-align:center">`
-    + (my ? `<div style="font-size:40px">${my}</div><div style="font-size:12px;color:var(--muted)">Esperando al rival…</div>` :
-       `<div style="display:flex;gap:8px;justify-content:center">${["✊","✋","✌️"].map(e => `<button class="pic" data-p="${e}" style="width:60px;height:60px;font-size:28px;border-radius:12px;background:var(--bg);border:1px solid var(--border)">${e}</button>`).join("")}</div>`)
-    + (st.over ? `<div style="margin-top:10px"><button id="gagain" class="btn primary">Revancha</button></div>` : "")
+    + (my ? `<div style="font-size:46px;margin:8px 0">${my}</div><div style="font-size:13px;color:var(--muted)">Esperando al rival…</div>` :
+       `<div style="display:flex;gap:12px;justify-content:center">${["✊","✋","✌️"].map(e => `<button class="pic" data-p="${e}" style="width:68px;height:68px;font-size:32px;border-radius:14px;background:var(--bg);border:1px solid var(--border)">${e}</button>`).join("")}</div>`)
+    + (st.over ? `<div style="margin-top:14px"><button id="gagain" class="btn primary">Revancha</button></div>` : "")
     + `</div>`;
 }
 function piBind(meIdx){
@@ -2195,12 +2324,12 @@ function piBind(meIdx){
     st.picks[meIdx] = el.dataset.p;
     if (st.picks[0] && st.picks[1]){
       const r = piResult(st.picks[0], st.picks[1]);
-      if (r === 0){ st.msg = "Empate"; st.picks = [null,null]; }
-      else { st.over = true; const w = r === 1 ? 0 : 1; st.score[w]++; st.msg = "🏆 " + st.players[w] + " ganó"; }
+      if (r === 0){ st.msg = "Empate (" + st.picks[0] + " vs " + st.picks[1] + ") · Jugá de nuevo"; st.picks = [null,null]; }
+      else { st.over = true; const w = r === 1 ? 0 : 1; st.score[w]++; st.msg = "🏆 " + st.players[w] + " ganó (" + st.picks[0] + " vs " + st.picks[1] + ")"; }
     } else st.msg = "Esperando al rival…";
-    sendState(); renderGame();
+    sendState(false); renderGame(true);
   });
-  $("gagain")?.addEventListener("click", () => { const pl = G.st.players, sc = G.st.score; G.st = freshState("piedra"); G.st.players = pl; G.st.score = sc; sendState(); renderGame(); });
+  $("gagain")?.addEventListener("click", () => { const pl = G.st.players, sc = G.st.score; G.st = freshState("piedra"); G.st.players = pl; G.st.score = sc; sendState(false); renderGame(true); });
 }
 function piResult(a,b){
   if (a === b) return 0;
@@ -2208,30 +2337,136 @@ function piResult(a,b){
   return 2;
 }
 
+// --- Ahorcado (con soporte de teclado del teléfono) ---
 const AH_LETTERS = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ".split("");
-function ahHTML(){
-  const st = G.st;
-  if (st.phase === "set"){
-    if (st.players[0] !== user) return `<div style="text-align:center;color:var(--muted)">Esperando a ${esc(st.players[0])}…</div>`;
-    return `<div style="text-align:center"><input id="ahw" placeholder="Palabra" style="padding:9px;border-radius:9px;background:var(--bg);border:1px solid var(--border);color:var(--text);width:60%"><button id="ahok" class="btn primary" style="margin-left:6px">Fijar</button></div>`;
-  }
-  const done = st.phase === "done";
-  return `<div style="text-align:center;font-size:24px;letter-spacing:4px;font-weight:700">${st.word.split("").map(c => st.guessed.includes(c.toUpperCase()) ? c.toUpperCase() : "▢").join(" ")}</div><div style="text-align:center;color:var(--muted);font-size:12px">Vidas: ${st.lives}</div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:8px">${AH_LETTERS.map(L => `<button class="ahl" data-l="${L}" ${st.guessed.includes(L)||done||st.players[1]!==user?"disabled":""} style="padding:5px;border-radius:6px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-size:12px">${L}</button>`).join("")}</div>`
-    + (done ? `<div style="text-align:center;margin-top:8px"><button id="gagain" class="btn primary">Revancha</button></div>` : "");
-}
-function ahBind(){
-  const st = G.st;
-  $("ahok")?.addEventListener("click", () => { const w = $("ahw").value.trim().toLowerCase(); if (!/^[a-zñ]+$/.test(w)) return; st.word = w.toUpperCase(); st.phase = "play"; st.msg = "Adiviná, " + st.players[1]; sendState(); renderGame(); });
-  document.querySelectorAll(".ahl").forEach(el => el.onclick = () => {
-    if (st.phase !== "play" || st.players[1] !== user) return;
-    const L = el.dataset.l; if (st.guessed.includes(L)) return; st.guessed.push(L);
-    if (st.word.includes(L)){ if (st.word.split("").every(c => st.guessed.includes(c))){ st.phase = "done"; st.score[1]++; st.msg = "🏆 Adivinó " + st.players[1]; } }
-    else { st.lives--; if (st.lives <= 0){ st.phase = "done"; st.score[0]++; st.msg = "💀 Ganó " + st.players[0] + ". Era: " + st.word; } }
-    sendState(); renderGame();
-  });
-  $("gagain")?.addEventListener("click", () => { const pl = G.st.players, sc = G.st.score; G.st = freshState("ahorcado"); G.st.players = pl; G.st.score = sc; sendState(); renderGame(); });
+function normalizeSpanishLetters(str){
+  return String(str || "")
+    .trim()
+    .toLowerCase()
+    .replace(/ñ/g, "__enie__")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/__enie__/g, "ñ")
+    .replace(/[^a-zñ]/g, "")
+    .toUpperCase();
 }
 
+function ahHTML(meIdx){
+  const st = G.st;
+  if (st.phase === "set"){
+    if (!sameUser(st.players[0], user)) {
+      return `<div style="text-align:center;color:var(--muted);padding:14px 0">Esperando que <b>${esc(st.players[0])}</b> escriba la palabra…</div>`;
+    }
+    return `
+      <div style="text-align:center">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Usá el teclado del teléfono para escribir una palabra (solo letras):</div>
+        <div class="game-kbd-row">
+          <input id="ahw" class="game-kbd-inp" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="Escribí la palabra…" maxlength="20" style="width:65%">
+          <button id="ahok" class="btn primary" type="button">Fijar</button>
+        </div>
+      </div>`;
+  }
+
+  const done = st.phase === "done";
+  const isGuesser = sameUser(st.players[1], user);
+  const maskedWord = st.word.split("").map(c => (done || st.guessed.includes(c)) ? c : "▢").join(" ");
+
+  return `
+    <div style="text-align:center;font-size:26px;letter-spacing:4px;font-weight:700;margin:6px 0">${maskedWord}</div>
+    <div style="text-align:center;color:var(--muted);font-size:12px;margin-bottom:8px">Vidas restantes: <b>${st.lives}</b></div>
+    ${(!done && isGuesser) ? `
+      <div class="game-kbd-row" style="margin-bottom:10px">
+        <input id="ahKeyInp" class="game-kbd-inp" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" placeholder="Tipeá una letra con el teclado…" style="width:100%">
+      </div>
+    ` : ""}
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">
+      ${AH_LETTERS.map(L => `<button type="button" class="ahl" data-l="${L}" ${st.guessed.includes(L)||done||!isGuesser?"disabled":""} style="padding:8px 4px;border-radius:8px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-size:13px;font-weight:700;opacity:${st.guessed.includes(L)?".35":"1"}">${L}</button>`).join("")}
+    </div>
+    ${done ? `<div style="text-align:center;margin-top:14px"><button id="gagain" class="btn primary">Revancha</button></div>` : ""}
+  `;
+}
+
+function submitAhorcadoWord(){
+  const st = G.st;
+  if (!st || st.phase !== "set" || !sameUser(st.players[0], user)) return;
+  const cleanWord = normalizeSpanishLetters($("ahw")?.value || "");
+  if (cleanWord.length < 2) {
+    toast("Escribí una palabra de al menos 2 letras.", "err");
+    return;
+  }
+  st.word = cleanWord;
+  st.phase = "play";
+  st.msg = "Adiviná la palabra, " + st.players[1];
+  sendState(false);
+  renderGame(true);
+}
+
+function guessAhorcadoLetter(rawLetter){
+  const st = G.st;
+  if (!st || st.phase !== "play" || !sameUser(st.players[1], user)) return;
+  const L = normalizeSpanishLetters(rawLetter).slice(0, 1);
+  if (!L || !AH_LETTERS.includes(L)) return;
+  if (st.guessed.includes(L)) {
+    toast(`Ya probaste la letra ${L}`, "info");
+    return;
+  }
+  st.guessed.push(L);
+  if (st.word.includes(L)){
+    if (st.word.split("").every(c => st.guessed.includes(c))){
+      st.phase = "done";
+      st.score[1]++;
+      st.msg = "🏆 ¡Adivinó " + st.players[1] + "! Era: " + st.word;
+    } else {
+      st.msg = "✅ ¡Bien! Está la letra " + L;
+    }
+  } else {
+    st.lives--;
+    if (st.lives <= 0){
+      st.phase = "done";
+      st.score[0]++;
+      st.msg = "💀 Ganó " + st.players[0] + ". La palabra era: " + st.word;
+    } else {
+      st.msg = "❌ No está la letra " + L + " · Quedan " + st.lives + " vidas";
+    }
+  }
+  sendState(false);
+  renderGame(true);
+}
+
+function ahBind(meIdx){
+  const st = G.st;
+  if (st.phase === "set" && sameUser(st.players[0], user)) {
+    const inp = $("ahw");
+    setTimeout(() => inp?.focus(), 60);
+    $("ahok")?.addEventListener("click", submitAhorcadoWord);
+    inp?.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); submitAhorcadoWord(); }
+    });
+  }
+  if (st.phase === "play" && sameUser(st.players[1], user)) {
+    const keyInp = $("ahKeyInp");
+    setTimeout(() => keyInp?.focus(), 60);
+    keyInp?.addEventListener("input", () => {
+      const val = keyInp.value;
+      keyInp.value = "";
+      if (val) guessAhorcadoLetter(val);
+    });
+  }
+  document.querySelectorAll(".ahl").forEach(el => {
+    el.onclick = () => guessAhorcadoLetter(el.dataset.l);
+  });
+  $("gagain")?.addEventListener("click", () => {
+    const pl = [G.st.players[1], G.st.players[0]]; // alterna quién pone la palabra
+    const sc = [G.st.score[1], G.st.score[0]];
+    G.st = freshState("ahorcado");
+    G.st.players = pl;
+    G.st.score = sc;
+    G.st.msg = pl[0] + " debe escribir la palabra secreta";
+    sendState(false);
+    renderGame(true);
+  });
+}
+
+// --- Chinchón ---
 const CH_SUITS = ["🪙","🏆","⚔️","🪵"];
 const CH_LABEL = {1:"A",2:"2",3:"3",4:"4",5:"5",6:"6",7:"7",10:"S",11:"C",12:"R"};
 function chDeck(){ const d=[]; for(let s=0;s<4;s++) for(const v of [1,2,3,4,5,6,7,10,11,12]) d.push({v,s}); return d; }
@@ -2239,29 +2474,32 @@ function chShuffle(d){ for(let i=d.length-1;i>0;i--){ const j=Math.floor(Math.ra
 function chValid(cs){ if (!cs.length) return true; cs = cs.slice().sort((a,b)=>a.v-b.v); const c0=cs[0]; const same=cs.filter(c=>c.v===c0.v); if (same.length>=3 && chValid(cs.filter(c=>c.v!==c0.v))) return true; const sv=cs.filter(c=>c.s===c0.s).map(c=>c.v); const run=[c0.v]; while(sv.includes(run[run.length-1]+1)) run.push(run[run.length-1]+1); for(let l=3;l<=run.length;l++){ const take=run.slice(0,l); if (chValid(cs.filter(c=>!(c.s===c0.s&&take.includes(c.v))))) return true; } return false; }
 function chHTML(meIdx){
   const st = G.st; const top = st.discard[st.discard.length-1];
+  const myTurn = sameUser(st.players[st.turn], user) && !st.over;
   let ctrl = "";
-  if (st.players[st.turn]===user && !st.over){
+  if (myTurn){
     if (!st.drawn) ctrl = `<button id="chdraw" class="btn">Mazo (${st.deck.length})</button> <button id="chtake" class="btn">Tomar ${CH_LABEL[top.v]}${CH_SUITS[top.s]}</button> <button id="chclose" class="btn primary">Cerrar</button>`;
     else ctrl = `<div style="color:var(--muted);font-size:12px">Tocá una carta para descartar</div>`;
   }
-  return `<div style="font-size:12px;color:var(--muted);margin-bottom:6px">Mazo: ${st.deck.length} · Descarte: ${CH_LABEL[top.v]}${CH_SUITS[top.s]}</div><div style="margin-bottom:8px">${ctrl}</div><div style="display:flex;gap:4px;flex-wrap:wrap">${st.hands[meIdx].map((c,i) => `<button class="chc" data-i="${i}" ${st.players[st.turn]===user&&st.drawn&&!st.over?"":"disabled"} style="padding:6px;border-radius:6px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-weight:700">${CH_LABEL[c.v]}${CH_SUITS[c.s]}</button>`).join("")}</div>` + (st.over?`<div style="text-align:center;margin-top:8px"><button id="gagain" class="btn primary">Revancha</button></div>`:"");
+  return `<div style="font-size:12px;color:var(--muted);margin-bottom:8px;text-align:center">Mazo: ${st.deck.length} · Descarte: <b>${CH_LABEL[top.v]}${CH_SUITS[top.s]}</b></div><div style="margin-bottom:10px;text-align:center">${ctrl}</div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">${st.hands[meIdx].map((c,i) => `<button class="chc" data-i="${i}" ${myTurn&&st.drawn?"":"disabled"} style="padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-weight:700">${CH_LABEL[c.v]}${CH_SUITS[c.s]}</button>`).join("")}</div>` + (st.over?`<div style="text-align:center;margin-top:14px"><button id="gagain" class="btn primary">Revancha</button></div>`:"");
 }
 function chBind(meIdx){
   const st = G.st;
-  $("chdraw")?.addEventListener("click", () => { if (!st.deck.length){ const t=st.discard.pop(); st.deck=chShuffle(st.discard); st.discard=[t]; } st.hands[meIdx].push(st.deck.pop()); st.drawn = true; sendState(); renderGame(); });
-  $("chtake")?.addEventListener("click", () => { st.hands[meIdx].push(st.discard.pop()); st.drawn = true; sendState(); renderGame(); });
-  $("chclose")?.addEventListener("click", () => { const h=st.hands[meIdx]; if (h.length!==7) return; if (chValid(h)){ const dw=st.hands[1-meIdx].reduce((a,c)=>a+c.v,0); st.score[meIdx] += dw===0?2:1; st.over=true; st.msg="🏁 Cerró " + user; } else { st.score[1-meIdx]++; st.over=true; st.msg="❌ Cierre inválido"; } sendState(); renderGame(); });
-  document.querySelectorAll(".chc").forEach(el => el.onclick = () => { if (st.over || st.players[st.turn]!==user || !st.drawn) return; st.discard.push(st.hands[meIdx].splice(+el.dataset.i,1)[0]); st.drawn=false; st.turn=1-st.turn; st.msg="Turno de "+st.players[st.turn]; sendState(); renderGame(); });
-  $("gagain")?.addEventListener("click", () => { const pl=G.st.players, sc=G.st.score; G.st=freshState("chinchon"); G.st.players=pl; G.st.score=sc; sendState(); renderGame(); });
+  $("chdraw")?.addEventListener("click", () => { if (!st.deck.length){ const t=st.discard.pop(); st.deck=chShuffle(st.discard); st.discard=[t]; } st.hands[meIdx].push(st.deck.pop()); st.drawn = true; sendState(false); renderGame(true); });
+  $("chtake")?.addEventListener("click", () => { st.hands[meIdx].push(st.discard.pop()); st.drawn = true; sendState(false); renderGame(true); });
+  $("chclose")?.addEventListener("click", () => { const h=st.hands[meIdx]; if (h.length!==7) return; if (chValid(h)){ const dw=st.hands[1-meIdx].reduce((a,c)=>a+c.v,0); st.score[meIdx] += dw===0?2:1; st.over=true; st.msg="🏁 Cerró " + user; } else { st.score[1-meIdx]++; st.over=true; st.msg="❌ Cierre inválido"; } sendState(false); renderGame(true); });
+  document.querySelectorAll(".chc").forEach(el => el.onclick = () => { if (st.over || !sameUser(st.players[st.turn], user) || !st.drawn) return; st.discard.push(st.hands[meIdx].splice(+el.dataset.i,1)[0]); st.drawn=false; st.turn=1-st.turn; st.msg="Turno de "+st.players[st.turn]; sendState(false); renderGame(true); });
+  $("gagain")?.addEventListener("click", () => { const pl=G.st.players, sc=G.st.score; G.st=freshState("chinchon"); G.st.players=pl; G.st.score=sc; sendState(false); renderGame(true); });
 }
 
+// --- Escoba del 15 ---
 function esValue(c){ return c.v<=7 ? c.v : (c.v===10?8:c.v===11?9:10); }
 function esDeck(){ const d=[]; for(let s=0;s<4;s++) for(const v of [1,2,3,4,5,6,7,10,11,12]) d.push({v,s}); return d; }
 function esShuffle(d){ return chShuffle(d); }
 function esFind(t, c){ const tv=t.map(esValue), cv=esValue(c); let best=null; for(let m=1;m<(1<<t.length);m++){ let sum=cv,cnt=0,idx=[]; for(let i=0;i<t.length;i++) if(m&(1<<i)){ sum+=tv[i]; cnt++; idx.push(i); } if(sum===15&&(!best||cnt>best.length)) best=idx; } return best; }
 function esHTML(meIdx){
   const st = G.st;
-  return `<div style="font-size:12px;color:var(--muted)">Mesa (${st.table.length}) · Mazo: ${st.deck.length} · Escobas: ${st.escobas[0]}-${st.escobas[1]}</div><div style="display:flex;gap:4px;flex-wrap:wrap;margin:8px 0">${st.table.map(c=>`<span style="padding:5px;border-radius:6px;background:var(--bg);border:1px solid var(--border);font-weight:700">${CH_LABEL[c.v]}${CH_SUITS[c.s]}</span>`).join("")}</div><div style="display:flex;gap:4px;flex-wrap:wrap">${st.hands[meIdx].map((c,i)=>`<button class="esc" data-i="${i}" ${st.players[st.turn]===user&&!st.over?"":"disabled"} style="padding:6px;border-radius:6px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-weight:700">${CH_LABEL[c.v]}${CH_SUITS[c.s]}</button>`).join("")}</div>` + (st.over?`<div style="text-align:center;margin-top:8px"><button id="gagain" class="btn primary">Revancha</button></div>`:"");
+  const myTurn = sameUser(st.players[st.turn], user) && !st.over;
+  return `<div style="font-size:12px;color:var(--muted);text-align:center">Mesa (${st.table.length}) · Mazo: ${st.deck.length} · Escobas: ${st.escobas[0]}-${st.escobas[1]}</div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:10px 0">${st.table.map(c=>`<span style="padding:7px 9px;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-weight:700">${CH_LABEL[c.v]}${CH_SUITS[c.s]}</span>`).join("")}</div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">${st.hands[meIdx].map((c,i)=>`<button class="esc" data-i="${i}" ${myTurn?"":"disabled"} style="padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-weight:700">${CH_LABEL[c.v]}${CH_SUITS[c.s]}</button>`).join("")}</div>` + (st.over?`<div style="text-align:center;margin-top:14px"><button id="gagain" class="btn primary">Revancha</button></div>`:"");
 }
 function esDealOrEnd(st){
   if (st.hands[0].length || st.hands[1].length) return;
@@ -2280,14 +2518,14 @@ function esDealOrEnd(st){
 function esBind(meIdx){
   const st = G.st;
   document.querySelectorAll(".esc").forEach(el => el.onclick = () => {
-    if (st.over || st.players[st.turn]!==user) return;
+    if (st.over || !sameUser(st.players[st.turn], user)) return;
     const card = st.hands[meIdx].splice(+el.dataset.i, 1)[0]; const sub = esFind(st.table, card);
     if (sub){ st.captured[meIdx].push(card, ...sub.map(x => st.table[x])); const t = new Set(sub); st.table = st.table.filter((_,x) => !t.has(x)); st.last = meIdx; if (!st.table.length){ st.escobas[meIdx]++; st.msg = "🧹 Escoba de " + user; } } else st.table.push(card);
     esDealOrEnd(st);
     if (!st.over){ st.turn = 1-st.turn; st.msg = "Turno de " + st.players[st.turn]; }
-    sendState(); renderGame();
+    sendState(false); renderGame(true);
   });
-  $("gagain")?.addEventListener("click", () => { const pl=G.st.players, sc=G.st.score; G.st=freshState("escoba"); G.st.players=pl; G.st.score=sc; sendState(); renderGame(); });
+  $("gagain")?.addEventListener("click", () => { const pl=G.st.players, sc=G.st.score; G.st=freshState("escoba"); G.st.players=pl; G.st.score=sc; sendState(false); renderGame(true); });
 }
 
 localStorage.removeItem("chat_user");
