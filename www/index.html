@@ -422,6 +422,7 @@ const ADMIN_PIN_HASH = "961944340e71259eefe35d36bea04ca6fe8d9f720961587cdbcfaf5e
 const LESBIAN_ROOM = "lesbianas";
 const APK_FILE = "app-debug.apk";
 const NICK_INACTIVE_DAYS = 25;
+const SESSION_STORAGE_KEY = "chat_session_v1";
 // ═════════════════════
 
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
@@ -504,10 +505,36 @@ function refreshGlobalPvBtn(){
   btn.textContent = noReceivePV ? "🔕 PVs: Bloqueados" : "🔔 PVs: Habilitados";
 }
 
-const blockedUsers = new Set(JSON.parse(sessionStorage.getItem("chat_blocked") || "[]"));
-const dmStatus = new Map(Object.entries(JSON.parse(sessionStorage.getItem("chat_dm_status") || "{}")));
-function saveBlocked(){ sessionStorage.setItem("chat_blocked", JSON.stringify([...blockedUsers])); }
-function saveDmStatus(){ sessionStorage.setItem("chat_dm_status", JSON.stringify(Object.fromEntries(dmStatus))); }
+function saveActiveSession(){
+  if (!user) return;
+  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+    user,
+    isAdmin,
+    isOp,
+    isRegisteredNick,
+    active,
+    savedAt: Date.now()
+  }));
+}
+
+function clearAllSessionData(){
+  seen.clear();
+  hostessSaidHello = false;
+  $("msgs").innerHTML = "";
+  sessionStorage.clear();
+  localStorage.removeItem(SESSION_STORAGE_KEY);
+  localStorage.removeItem("chat_user");
+  localStorage.removeItem("chat_dms");
+  localStorage.removeItem("chat_rules_ok");
+  localStorage.removeItem("chat_last_name");
+  localStorage.removeItem("chat_blocked");
+  localStorage.removeItem("chat_dm_status");
+}
+
+const blockedUsers = new Set(JSON.parse(localStorage.getItem("chat_blocked") || "[]"));
+const dmStatus = new Map(Object.entries(JSON.parse(localStorage.getItem("chat_dm_status") || "{}")));
+function saveBlocked(){ localStorage.setItem("chat_blocked", JSON.stringify([...blockedUsers])); }
+function saveDmStatus(){ localStorage.setItem("chat_dm_status", JSON.stringify(Object.fromEntries(dmStatus))); }
 function getDmState(otherName){ return dmStatus.get(String(otherName||"").toLowerCase()) || "none"; }
 function setDmState(otherName, state){
   if (!otherName) return;
@@ -631,7 +658,7 @@ function toast(msg, type="info"){
   setTimeout(() => el.remove(), 3500);
 }
 
-const rulesAccepted = () => sessionStorage.getItem("chat_rules_ok") === "1";
+const rulesAccepted = () => sessionStorage.getItem("chat_rules_ok") === "1" || localStorage.getItem("chat_rules_ok") === "1";
 function openRules(){
   $("lockScreen").style.display = "none";
   $("rules").classList.add("show");
@@ -647,6 +674,8 @@ $("rulesClose").onclick = () => {
 $("agreeChk").onchange = () => { $("rulesOk").disabled = !$("agreeChk").checked; };
 $("rulesOk").onclick = () => {
   sessionStorage.setItem("chat_rules_ok", "1");
+  localStorage.setItem("chat_rules_ok", "1");
+  saveActiveSession();
   $("rules").classList.remove("show");
   $("lockScreen").style.display = "none";
   requestNotificationPermissionOnce();
@@ -891,6 +920,7 @@ $("loginBtn").onclick = async () => {
     user = rawName;
     sessionStart = Date.now();
     hostessSaidHello = false;
+    saveActiveSession();
     requestNotificationPermissionOnce();
     $("loginErr").textContent = "";
     $("login").style.display = "none";
@@ -977,6 +1007,7 @@ $("regNickConfirm").onclick = async () => {
       return;
     }
     isRegisteredNick = true;
+    saveActiveSession();
     refreshRegisterNickBtn();
     $("registerNickModal").classList.remove("show");
     toast(`🛡️ Nick "${user}" registrado. Guardá tu palabra clave.`, "ok");
@@ -1010,7 +1041,13 @@ function setupUI(){
     $("adminPanel").classList.remove("show");
   }
   $("apkBtn").href = new URL(APK_FILE, location.href).href;
-  if (rulesAccepted()) { startChat(); } else { $("lockScreen").style.display = "flex"; openRules(); }
+  if (rulesAccepted()) {
+    localStorage.setItem("chat_rules_ok", "1");
+    startChat();
+  } else {
+    $("lockScreen").style.display = "flex";
+    openRules();
+  }
 }
 
 function showEphemeralBanner(){
@@ -1020,7 +1057,7 @@ function showEphemeralBanner(){
 function renderRooms(){
   const groups = {};
   ROOMS.forEach(r => { (groups[r.sec] = groups[r.sec] || []).push(r); });
-  const privs = JSON.parse(sessionStorage.getItem("chat_dms") || "[]");
+  const privs = JSON.parse(localStorage.getItem("chat_dms") || sessionStorage.getItem("chat_dms") || "[]");
   const favList = [...favorites].filter(f => f !== user.toLowerCase());
   let html = "";
   if (favList.length){
@@ -1043,7 +1080,7 @@ function renderRooms(){
     }).join("");
   }
   if (privs.length){
-    html += `<div class="sec-title">Privados (sesión)</div>`;
+    html += `<div class="sec-title">Privados</div>`;
     html += privs.map(p => {
       const id = dmId(p);
       const act = id === active ? " active" : "";
@@ -1058,6 +1095,7 @@ function renderRooms(){
     const id = el.dataset.id;
     if (!canEnterRoom(id)) { toast("⛔ La sala Lesbianas es un espacio para mujeres.", "err"); return; }
     active = id; replyTo = null;
+    saveActiveSession();
     seen.clear();
     showEphemeralBanner();
     $("typing").textContent = "";
@@ -1220,11 +1258,15 @@ async function enforceHostessPunishment(text){
 function startChat(){
   if (chatStarted) return;
   chatStarted = true;
+  if (!canEnterRoom(active)) active = "general";
+  saveActiveSession();
   showEphemeralBanner();
   renderRooms();
   updateHeader();
   connectMain();
-  ensureChannel("general");
+  ensureChannel(active);
+  if (active !== "general") ensureChannel("general");
+  if (isDM(active)) renderPvBanner();
   loadLearnedWords();
 }
 
@@ -1273,10 +1315,10 @@ function initiatePVRequest(other){
     toast(`Tenés bloqueado a ${target}. Desbloquealo primero.`, "err");
     return;
   }
-  const list = JSON.parse(sessionStorage.getItem("chat_dms") || "[]");
+  const list = JSON.parse(localStorage.getItem("chat_dms") || "[]");
   if (!list.some(x => x.toLowerCase() === target.toLowerCase())) {
     list.push(target);
-    sessionStorage.setItem("chat_dms", JSON.stringify(list));
+    localStorage.setItem("chat_dms", JSON.stringify(list));
   }
   const curState = getDmState(target);
   if (curState !== "accepted" && curState !== "pending_in") {
@@ -1286,6 +1328,7 @@ function initiatePVRequest(other){
   }
   active = dmId(target);
   replyTo = null;
+  saveActiveSession();
   seen.clear();
   showEphemeralBanner();
   renderRooms();
@@ -1355,6 +1398,7 @@ function connectInbox(){
         el.remove();
         active = dmId(payload.from);
         replyTo = null;
+        saveActiveSession();
         seen.clear();
         showEphemeralBanner();
         renderRooms();
@@ -1491,7 +1535,7 @@ function triggerKick(reason){
   if (reason) $("kickp").textContent = reason;
   $("kick").style.display = "flex";
   inboxCh = null; try { sb.removeAllChannels(); } catch(e){}
-  sessionStorage.clear();
+  clearAllSessionData();
 }
 
 function getOnlineUsersList(){
@@ -1598,7 +1642,7 @@ function mentionsCurrentUser(text){
 }
 
 function renderMsg(m){
-  if (m.ts && m.ts < sessionStart) return;
+  if (m.ts && sessionStart && m.ts < sessionStart) return;
   if (m.username && !sameUser(m.username, user) && blockedUsers.has(m.username.toLowerCase())) return;
   const key = m.id ? String(m.id) : (m.room + "_" + m.ts + "_" + m.username);
   if (seen.has(key)) return; seen.add(key);
@@ -1677,10 +1721,10 @@ function isMyDM(roomId){
 
 function registerIncomingDM(senderName){
   if (!senderName || sameUser(senderName, user)) return;
-  const list = JSON.parse(sessionStorage.getItem("chat_dms") || "[]");
+  const list = JSON.parse(localStorage.getItem("chat_dms") || "[]");
   if (!list.some(x => x.toLowerCase() === senderName.toLowerCase())) {
     list.push(senderName);
-    sessionStorage.setItem("chat_dms", JSON.stringify(list));
+    localStorage.setItem("chat_dms", JSON.stringify(list));
     renderRooms();
   }
 }
@@ -1905,6 +1949,7 @@ function openUserMenu(targetUser, x=window.innerWidth/2, y=window.innerHeight/2)
     $("onlineModal").classList.remove("show");
     if (isDM(active)) {
       active = "general";
+      saveActiveSession();
       seen.clear();
       showEphemeralBanner();
       renderRooms();
@@ -2259,14 +2304,8 @@ async function renderAdmin(tab){
 }
 
 $("exitBtn").onclick = () => {
-  if (!confirm("¿Salir del chat? Se borrarán los mensajes de esta sesión.")) return;
-  seen.clear();
-  hostessSaidHello = false;
-  $("msgs").innerHTML = "";
-  sessionStorage.clear();
-  localStorage.removeItem("chat_user");
-  localStorage.removeItem("chat_dms");
-  localStorage.removeItem("chat_rules_ok");
+  if (!confirm("¿Salir del chat? Se cerrará tu sesión y se borrarán los mensajes de esta sesión.")) return;
+  clearAllSessionData();
   inboxCh = null; try { sb.removeAllChannels(); } catch(e){}
   location.reload();
 };
@@ -2286,9 +2325,9 @@ function closeActivePV(){
     channels.delete(closingRoom);
     subscribed.delete(closingRoom);
   }
-  const list = JSON.parse(sessionStorage.getItem("chat_dms") || "[]");
+  const list = JSON.parse(localStorage.getItem("chat_dms") || "[]");
   const updated = list.filter(x => x.toLowerCase() !== other.toLowerCase());
-  sessionStorage.setItem("chat_dms", JSON.stringify(updated));
+  localStorage.setItem("chat_dms", JSON.stringify(updated));
   dmStatus.delete(other.toLowerCase());
   saveDmStatus();
   if (G && G.room === closingRoom) {
@@ -2297,6 +2336,7 @@ function closeActivePV(){
   }
   active = "general";
   replyTo = null;
+  saveActiveSession();
   seen.clear();
   showEphemeralBanner();
   $("typing").textContent = "";
@@ -2660,11 +2700,41 @@ function esBind(meIdx){
   $("gagain")?.addEventListener("click", () => { const pl=G.st.players, sc=G.st.score; G.st=freshState("escoba"); G.st.players=pl; G.st.score=sc; sendState(false); renderGame(true); });
 }
 
-localStorage.removeItem("chat_user");
-localStorage.removeItem("chat_dms");
-localStorage.removeItem("chat_rules_ok");
-localStorage.removeItem("chat_last_name");
-$("loginName").value = "";
+async function restoreSessionIfExists(){
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    if (!saved?.user) return false;
+
+    const banRec = await getBanRecord(saved.user);
+    if (banRec) {
+      clearAllSessionData();
+      return false;
+    }
+
+    user = String(saved.user).trim().slice(0, 20);
+    isAdmin = Boolean(saved.isAdmin) && user.toLowerCase() === ADMIN.toLowerCase();
+    const freshOp = await checkIsOp(user);
+    isOp = Boolean(freshOp || saved.isOp);
+    isRegisteredNick = Boolean(saved.isRegisteredNick || isAdmin);
+    active = saved.active || "general";
+    sessionStart = 0;
+    hostessSaidHello = false;
+
+    if (localStorage.getItem("chat_rules_ok") === "1") {
+      sessionStorage.setItem("chat_rules_ok", "1");
+    }
+
+    $("login").style.display = "none";
+    setupUI();
+    return true;
+  } catch(e){
+    return false;
+  }
+}
+
+restoreSessionIfExists();
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
