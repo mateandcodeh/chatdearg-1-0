@@ -25,7 +25,7 @@
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{background:var(--bg);color:var(--text);height:100dvh;overflow:hidden}
 body{font-family:-apple-system,'Segoe UI',Roboto,Inter,sans-serif;display:flex;font-size:15px}
-button,input,textarea{font:inherit;color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;border:none;background:none}
 
 #app{display:flex;width:100%;height:100dvh}
@@ -61,16 +61,22 @@ button{cursor:pointer;border:none;background:none}
 #sidebarBackdrop{display:none;position:fixed;inset:0;z-index:39;background:rgba(0,0,0,.55)}
 
 #main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
-.chat-head{padding:12px 16px;border-bottom:1px solid var(--border);background:var(--bg2);display:flex;align-items:center;justify-content:space-between;gap:10px}
-.chat-head-left{display:flex;align-items:center;gap:10px}
+.chat-head{padding:12px 16px;border-bottom:1px solid var(--border);background:var(--bg2);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.chat-head-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .chat-head .conn-pill{font-size:13px;font-weight:600;color:var(--green);display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--border)}
-.chat-head .conn-pill::before{content:'●';color:var(--green);font-size:9px}
+.chat-head .conn-pill::before{content:'●';color:currentColor;font-size:9px}
+.reconnect-btn{display:none;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:600;background:var(--accent);color:#fff;border:1px solid transparent;transition:background .15s,transform .12s}
+.reconnect-btn.show{display:inline-flex}
+.reconnect-btn:hover{background:var(--accent2)}
+.reconnect-btn:disabled{opacity:.6;cursor:not-allowed}
 .chat-head .actions{display:flex;gap:6px;align-items:center}
 
 #msgs{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:6px;scroll-behavior:smooth}
 .sys-notice{text-align:center;font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--border);padding:8px 14px;border-radius:10px;margin:4px auto 10px;max-width:440px}
 .admin-form-box{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px}
 .admin-form-box input,.admin-form-box select{width:100%;padding:9px 12px;border-radius:8px;background:var(--input-bg);border:1px solid var(--input-border);color:var(--input-text);margin-bottom:8px;font-size:14px}
+.ban-row-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ban-dur-inline{padding:6px 8px;border-radius:8px;background:var(--input-bg);border:1px solid var(--input-border);color:var(--input-text);font-size:12px}
 .msg{display:flex;gap:10px;padding:6px 8px;border-radius:10px;align-items:flex-start;transition:background .12s}
 .msg:hover{background:var(--panel)}
 .msg .av{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#fff;flex:none;cursor:pointer}
@@ -164,8 +170,8 @@ button{cursor:pointer;border:none;background:none}
 .admin-tab{padding:12px 18px;font-size:14px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
 .admin-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
 .admin-content{padding:18px 22px;overflow-y:auto;flex:1}
-.admin-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--panel2);margin-bottom:8px;font-size:14px}
-.admin-row .info{flex:1;min-width:0}
+.admin-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--panel2);margin-bottom:8px;font-size:14px;flex-wrap:wrap}
+.admin-row .info{flex:1;min-width:160px}
 .admin-row .info b{color:var(--text)}
 .admin-row .info small{color:var(--muted);display:block;font-size:12px}
 .admin-row button{padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;background:var(--red);color:#fff}
@@ -194,7 +200,6 @@ button{cursor:pointer;border:none;background:none}
 .pv-banner p{font-size:13.5px;color:var(--text);margin-bottom:10px;line-height:1.45}
 .pv-banner .pv-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 
-/* Modal de juegos 1v1 */
 #gameModal{z-index:165}
 #gameModal .modal-box{max-width:440px}
 .game-status-bar{font-size:13px;color:var(--accent);font-weight:600;background:var(--panel2);padding:8px 12px;border-radius:10px;margin-bottom:12px;text-align:center}
@@ -295,6 +300,7 @@ button{cursor:pointer;border:none;background:none}
       <div class="chat-head-left">
         <button class="icon-btn" id="menuBtn" title="Menú">☰</button>
         <span class="conn-pill" id="connStatus">Conectado</span>
+        <button class="reconnect-btn" id="reconnectBtn" type="button" title="Reconectar al chat">🔄 Reconectar</button>
       </div>
       <div class="actions">
         <button class="icon-btn" id="onlineBtn" title="Conectados" style="width:auto;padding:0 10px;gap:5px;font-size:13px;font-weight:600">👥 <span id="onlineCount">0</span></button>
@@ -463,6 +469,15 @@ const ROOMS = [
   {sec:"Especiales", id:"anuncios", name:"Anuncios", icon:"📢", desc:"Solo moderación escribe", color:"#e74c3c", readOnly:true}
 ];
 
+const BAN_DURATIONS = [
+  { value: "10", label: "10 minutos" },
+  { value: "30", label: "30 minutos" },
+  { value: "60", label: "1 hora" },
+  { value: "1440", label: "24 horas" },
+  { value: "2880", label: "48 horas" },
+  { value: "perm", label: "Permanente" }
+];
+
 const BOT_NAME = "Hostess";
 let user = "";
 let isAdmin = false;
@@ -515,6 +530,28 @@ const dmOther = id => id.slice(3).split("|").find(n => n !== user.trim().toLower
 const roomInfo = id => ROOMS.find(r=>r.id===id);
 const roomLabel = id => isDM(id) ? "🔒 " + dmOther(id) : (roomInfo(id)?.name || id);
 const isMod = () => isAdmin || isOp;
+
+function setConnectionBadge(state, text){
+  const pill = $("connStatus");
+  const btn = $("reconnectBtn");
+  if (!pill || !btn) return;
+  if (state === "connected") {
+    pill.textContent = text || "Conectado";
+    pill.style.color = "var(--green)";
+    btn.classList.remove("show");
+    btn.disabled = false;
+  } else if (state === "reconnecting") {
+    pill.textContent = text || "Reconectando…";
+    pill.style.color = "var(--yellow)";
+    btn.classList.add("show");
+    btn.disabled = true;
+  } else {
+    pill.textContent = text || "Desconectado";
+    pill.style.color = "var(--red)";
+    btn.classList.add("show");
+    btn.disabled = false;
+  }
+}
 
 function vibrateDevice(pattern=[140, 70, 140]){
   try {
@@ -727,6 +764,48 @@ $("resetNickConfirm").onclick = async () => {
   }
 };
 
+function formatRemainingTime(hastaIso){
+  if (!hastaIso) return "Permanente";
+  const diffMs = new Date(hastaIso).getTime() - Date.now();
+  if (diffMs <= 0) return "Expirado";
+  const totalMins = Math.ceil(diffMs / 60000);
+  if (totalMins < 60) {
+    return `Restan ${totalMins} min`;
+  }
+  const hours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  return mins > 0 ? `Restan ${hours} h ${mins} min` : `Restan ${hours} h`;
+}
+
+function formatBanDurationLabel(hastaIso, motivo){
+  if (!hastaIso) return "Permanente";
+  const mMatch = String(motivo || "").match(/\(([^)]+)\)/);
+  if (mMatch?.[1]) return mMatch[1];
+  const diffMs = new Date(hastaIso).getTime() - Date.now();
+  const mins = Math.max(1, Math.round(diffMs / 60000));
+  if (mins >= 60) return `${Math.round(mins / 60)} horas`;
+  return `${mins} minutos`;
+}
+
+async function getBanRecord(name){
+  const clean = String(name || "").toLowerCase().trim();
+  if (!clean) return null;
+  try {
+    const { data } = await sb.from("bans").select("*").eq("nombre", clean).maybeSingle();
+    if (!data) return null;
+    if (data.hasta && new Date(data.hasta).getTime() <= Date.now()) {
+      await sb.from("bans").delete().eq("nombre", clean).catch(() => {});
+      return null;
+    }
+    return data;
+  } catch(e){ return null; }
+}
+
+async function isBanned(name){
+  const rec = await getBanRecord(name);
+  return Boolean(rec);
+}
+
 $("loginBtn").onclick = async () => {
   const rawName = $("loginName").value.trim().slice(0,20);
   $("loginErr").textContent = "";
@@ -797,9 +876,12 @@ $("loginBtn").onclick = async () => {
       }
     }
 
-    const banned = await withTimeout(isBanned(rawName), 3500);
-    if (banned === true) {
-      $("loginErr").textContent = "🚫 Este usuario está bloqueado.";
+    const banRec = await withTimeout(getBanRecord(rawName), 3500);
+    if (banRec) {
+      const rem = formatRemainingTime(banRec.hasta);
+      $("loginErr").textContent = banRec.hasta
+        ? `🚫 Usuario bloqueado (${rem}).`
+        : "🚫 Este usuario está bloqueado permanentemente.";
       $("loginBtn").disabled = false;
       return;
     }
@@ -819,14 +901,6 @@ $("loginBtn").onclick = async () => {
     $("loginBtn").disabled = false;
   }
 };
-
-async function isBanned(name){
-  try {
-    const { data } = await sb.from("bans").select("hasta").eq("nombre", name.toLowerCase().trim()).maybeSingle();
-    if (!data) return false;
-    return !data.hasta || new Date(data.hasta).getTime() > Date.now();
-  } catch(e){ return false; }
-}
 
 async function checkIsOp(name){
   try {
@@ -931,6 +1005,9 @@ function setupUI(){
       $("tabOps").style.display = "none";
       $("tabBc").style.display = "none";
     }
+  } else {
+    $("adminBtn").style.display = "none";
+    $("adminPanel").classList.remove("show");
   }
   $("apkBtn").href = new URL(APK_FILE, location.href).href;
   if (rulesAccepted()) { startChat(); } else { $("lockScreen").style.display = "flex"; openRules(); }
@@ -1328,6 +1405,11 @@ function sendToUserInbox(targetUser, payload, eventName="dm"){
 }
 
 function connectMain(){
+  if (!navigator.onLine) {
+    setConnectionBadge("disconnected", "Sin conexión");
+    return;
+  }
+  setConnectionBadge("reconnecting", "Conectando…");
   connectInbox();
   if (chatCh) {
     try { sb.removeChannel(chatCh); } catch(e){}
@@ -1348,29 +1430,32 @@ function connectMain(){
   chatCh.on("presence", {event:"leave"}, refreshOnline);
   chatCh.subscribe(async s => {
     if (s === "SUBSCRIBED"){
-      $("connStatus").textContent = "Conectado";
-      $("connStatus").style.color = "var(--green)";
+      setConnectionBadge("connected", "Conectado");
       try {
         await chatCh.track({user, online_at: new Date().toISOString()});
       } catch(e){}
     } else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT" || s === "CLOSED"){
-      $("connStatus").textContent = "Reconectando…";
-      $("connStatus").style.color = "var(--yellow)";
-      setTimeout(() => { if (user) connectMain(); }, 3000);
+      setConnectionBadge("disconnected", "Desconectado");
     } else {
-      $("connStatus").textContent = "Conectando…";
-      $("connStatus").style.color = "var(--muted)";
+      setConnectionBadge("reconnecting", "Conectando…");
     }
   });
 }
 
-// Mantener conexión viva al volver de minimizar o cambiar de app
-function resumeConnectionsOnReturn(){
+function reconnectAllNow(manual=false){
   if (!user || !chatStarted) return;
+  if (!navigator.onLine) {
+    setConnectionBadge("disconnected", "Sin conexión");
+    if (manual) toast("Sin internet. Revisá tu conexión y tocá Reconectar.", "err");
+    return;
+  }
+  setConnectionBadge("reconnecting", "Reconectando…");
   if (!chatCh || chatCh.state !== "joined") {
     connectMain();
   } else {
-    chatCh.track({user, online_at: new Date().toISOString()}).catch(() => {});
+    chatCh.track({user, online_at: new Date().toISOString()})
+      .then(() => setConnectionBadge("connected", "Conectado"))
+      .catch(() => connectMain());
   }
   if (!inboxCh || inboxCh.state !== "joined") {
     try { if (inboxCh) sb.removeChannel(inboxCh); } catch(e){}
@@ -1386,11 +1471,21 @@ function resumeConnectionsOnReturn(){
       ensureChannel(active);
     }
   }
+  if (manual) toast("Reconectando al chat…", "info");
 }
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") resumeConnectionsOnReturn();
+
+$("reconnectBtn").onclick = () => reconnectAllNow(true);
+window.addEventListener("online", () => {
+  toast("Conexión recuperada", "ok");
+  reconnectAllNow(false);
 });
-window.addEventListener("focus", resumeConnectionsOnReturn);
+window.addEventListener("offline", () => {
+  setConnectionBadge("disconnected", "Sin conexión");
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") reconnectAllNow(false);
+});
+window.addEventListener("focus", () => reconnectAllNow(false));
 
 function triggerKick(reason){
   if (reason) $("kickp").textContent = reason;
@@ -2011,30 +2106,58 @@ function showYT(vids){
   });
 }
 
-$("adminBtn").onclick = () => { if (!isMod()) return; $("adminPanel").classList.add("show"); renderAdmin("online"); };
+$("adminBtn").onclick = () => {
+  if (!isMod()) { toast("⛔ Solo moderadores.", "err"); return; }
+  $("adminPanel").classList.add("show");
+  renderAdmin("online");
+};
 $("adminClose").onclick = () => $("adminPanel").classList.remove("show");
 document.querySelectorAll(".admin-tab").forEach(t => t.onclick = () => {
+  if (!isMod()) return;
   document.querySelectorAll(".admin-tab").forEach(x => x.classList.remove("active"));
   t.classList.add("active");
   renderAdmin(t.dataset.tab);
 });
 
 async function renderAdmin(tab){
-  if (!isMod()) return;
+  if (!isMod()) {
+    $("adminPanel").classList.remove("show");
+    return;
+  }
   const c = $("adminContent"); c.innerHTML = "<div style='color:var(--muted)'>Cargando…</div>";
   if (tab === "online"){
     const st = chatCh?.presenceState() || {};
     const users = new Set(); Object.values(st).forEach(a => a.forEach(p => p.user && users.add(p.user)));
-    c.innerHTML = [...users].map(u => `<div class="admin-row"><div class="info"><b>${esc(u)}</b><small>en línea</small></div>${u!==user && u.toLowerCase()!==ADMIN.toLowerCase() ? `<button data-u="${esc(u)}" data-act="ban">Banear y expulsar</button>` : ""}</div>`).join("") || "<div style='color:var(--muted)'>Sin usuarios</div>";
+    const optionsHtml = BAN_DURATIONS.map(d => `<option value="${d.value}">${esc(d.label)}</option>`).join("");
+    c.innerHTML = [...users].map(u => {
+      const canBan = u !== user && u.toLowerCase() !== ADMIN.toLowerCase();
+      const ctrl = canBan
+        ? `<div class="ban-row-controls">
+             <select class="ban-dur-inline" data-dur-for="${esc(u)}">${optionsHtml}</select>
+             <button data-u="${esc(u)}" data-act="ban">Banear y expulsar</button>
+           </div>`
+        : "";
+      return `<div class="admin-row"><div class="info"><b>${esc(u)}</b><small>en línea</small></div>${ctrl}</div>`;
+    }).join("") || "<div style='color:var(--muted)'>Sin usuarios</div>";
   } else if (tab === "bans"){
     const { data } = await sb.from("bans").select("*");
-    c.innerHTML = (data||[]).map(b => {
-      const dur = b.hasta ? "Hasta: " + new Date(b.hasta).toLocaleString() : "Permanente";
+    const activeBans = [];
+    for (const b of (data || [])) {
+      if (b.hasta && new Date(b.hasta).getTime() <= Date.now()) {
+        await sb.from("bans").delete().eq("nombre", b.nombre).catch(() => {});
+      } else {
+        activeBans.push(b);
+      }
+    }
+    c.innerHTML = activeBans.map(b => {
+      const durLabel = formatBanDurationLabel(b.hasta, b.motivo);
+      const remLabel = formatRemainingTime(b.hasta);
+      const untilTxt = b.hasta ? ` · Hasta: ${new Date(b.hasta).toLocaleString()}` : "";
       const audit = isAdmin
-        ? ` · Baneado por: ${esc(b.banned_by || "no registrado")}${b.banned_role ? " (" + esc(b.banned_role) + ")" : ""}${b.motivo ? " · Motivo: " + esc(b.motivo) : ""}`
+        ? ` · Por: ${esc(b.banned_by || "no registrado")}${b.banned_role ? " (" + esc(b.banned_role) + ")" : ""}${b.motivo ? " · Motivo: " + esc(b.motivo) : ""}`
         : "";
-      return `<div class="admin-row"><div class="info"><b>${esc(b.nombre)}</b><small>${dur}${audit}</small></div><button class="ok" data-b="${esc(b.nombre)}" data-act="unban">Desbanear</button></div>`;
-    }).join("") || "<div style='color:var(--muted)'>Sin baneados</div>";
+      return `<div class="admin-row"><div class="info"><b>${esc(b.nombre)}</b><small>Duración: <b>${esc(durLabel)}</b> · <b>${esc(remLabel)}</b>${esc(untilTxt)}${audit}</small></div><button class="ok" data-b="${esc(b.nombre)}" data-act="unban">Desbanear</button></div>`;
+    }).join("") || "<div style='color:var(--muted)'>Sin baneados activos</div>";
   } else if (tab === "ops" && isAdmin){
     const { data } = await sb.from("ops").select("*");
     c.innerHTML = (data||[]).map(o => `<div class="admin-row"><div class="info"><b>${esc(o.nombre)}</b><small>Operador fijo</small></div><button data-o="${esc(o.nombre)}" data-act="deop">Quitar op</button></div>`).join("") + `<div style="margin-top:12px"><input id="opInput" placeholder="Nombre a hacer operador fijo" style="width:100%;padding:10px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);color:var(--text)"><button class="btn primary" style="margin-top:8px;width:100%" id="addOp">Agregar operador fijo</button></div>`;
@@ -2097,19 +2220,29 @@ async function renderAdmin(tab){
     };
   }
   c.querySelectorAll("button[data-act]").forEach(b => b.onclick = async () => {
+    if (!isMod()) return;
     const act = b.dataset.act;
     if (act === "ban"){
       const n = b.dataset.u;
       if (n.toLowerCase() === ADMIN.toLowerCase()) return;
+      const selEl = [...c.querySelectorAll("select[data-dur-for]")].find(s => sameUser(s.dataset.durFor, n));
+      const selVal = selEl?.value || "10";
+      const durObj = BAN_DURATIONS.find(d => d.value === selVal) || BAN_DURATIONS[0];
+      const hasta = selVal === "perm"
+        ? null
+        : new Date(Date.now() + Number(selVal) * 60 * 1000).toISOString();
       await sb.from("bans").upsert({
         nombre: n.toLowerCase(),
-        hasta: null,
-        motivo: "Ban moderación",
+        hasta,
+        motivo: `Ban manual (${durObj.label})`,
         banned_by: user,
         banned_role: isAdmin ? "admin" : "op"
       });
-      chatCh?.send({type:"broadcast", event:"kick", payload:{target:n, reason:"Fuiste bloqueado por un moderador."}});
-      toast(n + " baneado y expulsado", "ok");
+      const reasonMsg = selVal === "perm"
+        ? "Fuiste bloqueado permanentemente por moderación."
+        : `Fuiste bloqueado por ${durObj.label}.`;
+      chatCh?.send({type:"broadcast", event:"kick", payload:{target:n, reason:reasonMsg}});
+      toast(`${n} baneado (${durObj.label})`, "ok");
       renderAdmin("bans");
     }
     if (act === "unban"){ await sb.from("bans").delete().eq("nombre", b.dataset.b); toast("Desbaneado", "ok"); renderAdmin("bans"); }
@@ -2232,7 +2365,6 @@ $("gameCloseBtn").onclick = () => {
 
 $("gameBtn").onclick = () => {
   if (!rulesAccepted()){ openRules(); return; }
-  // Si ya hay una partida abierta en este privado, reabre la ventana emergente
   if (G && G.room === active) {
     renderGame(true);
     return;
@@ -2455,7 +2587,7 @@ function ahBind(meIdx){
     el.onclick = () => guessAhorcadoLetter(el.dataset.l);
   });
   $("gagain")?.addEventListener("click", () => {
-    const pl = [G.st.players[1], G.st.players[0]]; // alterna quién pone la palabra
+    const pl = [G.st.players[1], G.st.players[0]];
     const sc = [G.st.score[1], G.st.score[0]];
     G.st = freshState("ahorcado");
     G.st.players = pl;
