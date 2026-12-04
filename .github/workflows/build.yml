@@ -29,7 +29,7 @@ jobs:
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "ChatDeArg 1.0" "com.lafabricapp.chatdearg10" --web-dir=www
           npx cap add android
-          node -e 'const fs=require("fs");const p="android/app/build.gradle";if(fs.existsSync(p)){let g=fs.readFileSync(p,"utf8");g=g.replace(/versionCode\s+\d+/,"versionCode 4");g=g.replace(/versionName\s+"[^"]*"/,"versionName \"1.0.3\"");fs.writeFileSync(p,g);}'
+          node -e 'const fs=require("fs");const p="android/app/build.gradle";if(fs.existsSync(p)){let g=fs.readFileSync(p,"utf8");g=g.replace(/versionCode\s+\d+/,"versionCode 5");g=g.replace(/versionName\s+"[^"]*"/,"versionName \"1.0.4\"");fs.writeFileSync(p,g);}'
           npx cap sync android
           ls -la icon.png || echo "NO HAY icon.png EN RAIZ"
           if [ -f "icon.png" ]; then
